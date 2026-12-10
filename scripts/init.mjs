@@ -23,9 +23,9 @@ const NAME_RE = /^[a-z0-9][a-z0-9._-]{0,99}$/;
 const KEY_RE = /\{\{\s*([A-Z0-9_]+)\s*\}\}/g;
 
 export const DEFAULTS = {
-  AUTHOR: "Malik",
+  AUTHOR: "malik7mb7",
   GITHUB_USER: "malik7mb7",
-  WEBSITE: "https://malik7mb7.com",
+  WEBSITE: "https://malik7mb7.com/en/",
 };
 
 /** Replace known {{KEYS}}. In JSON files, values are escaped so the JSON stays valid. */

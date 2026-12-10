@@ -11,7 +11,7 @@ function fixture({ extraTemplate = false } = {}) {
   const root = mkdtempSync(join(tmpdir(), "repo-starter-"));
   for (const d of ["templates", "scripts", ".github/ISSUE_TEMPLATE"]) mkdirSync(join(root, d), { recursive: true });
   writeFileSync(join(root, "templates", "README.md"), "# {{REPO_NAME}}\n\n{{DESCRIPTION}}\n");
-  writeFileSync(join(root, "templates", "LICENSE"), "Copyright (c) {{YEAR}} {{AUTHOR}} ({{GITHUB_USER}})\n");
+  writeFileSync(join(root, "templates", "LICENSE"), "Copyright (c) {{YEAR}} {{AUTHOR}}\n");
   writeFileSync(join(root, "templates", "CHANGELOG.md"), "# Changelog for {{REPO_NAME}}\n");
   writeFileSync(join(root, "templates", "issue-config.yml"), "url: https://github.com/{{GITHUB_USER}}/{{REPO_NAME}}/security/advisories/new\n");
   if (extraTemplate) writeFileSync(join(root, "templates", "page.html"), "<p>keep me</p>\n");
@@ -57,7 +57,7 @@ test("parseArgs validates input", () => {
 
 test("valuesFrom fills defaults", () => {
   const v = valuesFrom({ name: "a", description: "b" }, new Date("2030-05-01"));
-  assert.deepEqual(v, { REPO_NAME: "a", DESCRIPTION: "b", AUTHOR: "Malik", GITHUB_USER: "malik7mb7", WEBSITE: "https://malik7mb7.com", YEAR: "2030" });
+  assert.deepEqual(v, { REPO_NAME: "a", DESCRIPTION: "b", AUTHOR: "malik7mb7", GITHUB_USER: "malik7mb7", WEBSITE: "https://malik7mb7.com/en/", YEAR: "2030" });
 });
 
 test("dry run changes nothing", () => {
@@ -78,7 +78,7 @@ test("init renders templates, fills text files of any type, updates package.json
     assert.equal(main(["--name", "my-tool", "--description", DESC, "--year", "2027"], out, root), 0);
     const read = (p) => readFileSync(join(root, p), "utf8");
     assert.equal(read("README.md"), `# my-tool\n\n${DESC}\n`);
-    assert.equal(read("LICENSE"), "Copyright (c) 2027 Malik (malik7mb7)\n");
+    assert.equal(read("LICENSE"), "Copyright (c) 2027 malik7mb7\n");
     assert.equal(read("CHANGELOG.md"), "# Changelog for my-tool\n");
     assert.equal(read(".github/ISSUE_TEMPLATE/config.yml"), "url: https://github.com/malik7mb7/my-tool/security/advisories/new\n");
     assert.equal(read("scripts/keep.py"), "# keep my-tool\n");

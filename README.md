@@ -51,9 +51,9 @@ You can also run it with `npm run init -- --name NAME --description "TEXT"`.
 |---|---|---|---|
 | `--name NAME` | Yes | | Repository name. Use lowercase letters, digits, dots, dashes or underscores, for example `my-tool`. |
 | `--description TEXT` | Yes | | One line of 20 to 250 characters: what the project does and for whom. |
-| `--author NAME` | No | `Malik` | Name used in the LICENSE file and in `package.json`. |
+| `--author NAME` | No | `malik7mb7` | Name used in the LICENSE file and in `package.json`. |
 | `--github-user USER` | No | `malik7mb7` | GitHub user or organization that owns the repository. |
-| `--website URL` | No | `https://malik7mb7.com` | Website linked at the end of the README. Must start with `http://` or `https://`. |
+| `--website URL` | No | `https://malik7mb7.com/en/` | Website linked at the end of the README. Must start with `http://` or `https://`. |
 | `--year YYYY` | No | The current year | Year used in the LICENSE file. Four digits. |
 | `--dir PATH` | No | The repository that contains the script | Folder to set up. |
 | `--dry-run` | No | | Show what would change. Change nothing. |
@@ -94,9 +94,9 @@ Write a placeholder as its name inside double curly braces. The script replaces 
 |---|---|---|
 | `{{REPO_NAME}}` | Value of `--name` | None (required) |
 | `{{DESCRIPTION}}` | Value of `--description` | None (required) |
-| `{{AUTHOR}}` | Value of `--author` | `Malik` |
+| `{{AUTHOR}}` | Value of `--author` | `malik7mb7` |
 | `{{GITHUB_USER}}` | Value of `--github-user` | `malik7mb7` |
-| `{{WEBSITE}}` | Value of `--website` | `https://malik7mb7.com` |
+| `{{WEBSITE}}` | Value of `--website` | `https://malik7mb7.com/en/` |
 | `{{YEAR}}` | Value of `--year` | The current year |
 
 Other names are left unchanged. For example, GitHub Actions expressions in `.github/workflows/ci.yml` stay as they are.
@@ -231,4 +231,4 @@ Bug reports and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.m
 
 MIT. See [LICENSE](LICENSE).
 
-Made by [Malik](https://malik7mb7.com).
+Made by [malik7mb7](https://malik7mb7.com/en/).
