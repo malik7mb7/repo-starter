@@ -1,0 +1,22 @@
+{
+  "name": "repo-starter",
+  "version": "0.1.0",
+  "description": "A clean GitHub template for new open-source projects, with a one-command setup and a README checker.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "author": "Malik",
+  "homepage": "https://github.com/malik7mb7/repo-starter#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/malik7mb7/repo-starter.git"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "init": "node scripts/init.mjs",
+    "test": "node --test",
+    "readme:check": "node scripts/readme-check.mjs README.md"
+  }
+}
