@@ -11,7 +11,7 @@ For security problems, do not open a public issue. Follow [SECURITY.md](SECURITY
 ## Make a change
 
 1. Fork the repository and create a branch from `main`.
-2. Install Node.js 20 or newer.
+2. Install Node.js 22 or newer.
 3. Make your change. Keep it small and on one topic.
 4. Run the checks:
 
