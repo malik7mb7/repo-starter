@@ -5,6 +5,7 @@
 import { existsSync, readFileSync, writeFileSync, readdirSync, rmSync, rmdirSync, openSync, readSync, closeSync, statSync, realpathSync } from "node:fs";
 import { join, relative, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { execFileSync } from "node:child_process";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -23,11 +24,30 @@ const NAME_RE = /^[a-z0-9][a-z0-9._-]{0,99}$/;
 const GITHUB_USER_RE = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
 const KEY_RE =/\{\{\s*([A-Z0-9_]+)\s*\}\}/g;
 
-export const DEFAULTS = {
-  AUTHOR: "malik7mb7",
-  GITHUB_USER: "malik7mb7",
-  WEBSITE: "https://malik7mb7.com/en/",
-};
+// Repositories cloned from the template still point to it. Its owner is not the new project's owner.
+const TEMPLATE_REMOTE_RE = /[/:]malik7mb7\/repo-starter(?:\.git)?\/?$/i;
+
+function git(args, cwd) {
+  try {
+    return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 5000 }).trim();
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Author and GitHub user from the project's Git settings, when they are there:
+ * `git config user.name` and the owner in `git remote get-url origin` (a GitHub address).
+ */
+export function detectFromGit(dir) {
+  const found = {};
+  const name = git(["config", "user.name"], dir);
+  if (name) found.author = name;
+  const url = git(["remote", "get-url", "origin"], dir);
+  const m = url.match(/github\.com[/:]([A-Za-z0-9-]+)\/[^/]+?(?:\.git)?\/?$/i);
+  if (m && !TEMPLATE_REMOTE_RE.test(url)) found.githubUser = m[1];
+  return found;
+}
 
 /** Replace known {{KEYS}}. In JSON files, values are escaped so the JSON stays valid. */
 export function render(text, values, { json = false } = {}) {
@@ -82,15 +102,31 @@ export function parseArgs(argv) {
   return opts;
 }
 
-export function valuesFrom(opts, now = new Date()) {
-  return {
+/**
+ * The placeholder values. --author and --github-user come from the options, or else from Git
+ * (see detectFromGit); without either they are an error, so nobody gets another person's name
+ * in their LICENSE. --website is optional: without it the README ends with the author's name only.
+ */
+export function valuesFrom(opts, now = new Date(), detected = {}) {
+  const author = opts.author ?? detected.author;
+  const githubUser = opts.githubUser ?? detected.githubUser;
+  if (!author) throw new Error("--author is required (Git has no user.name to use instead)");
+  if (!githubUser) throw new Error("--github-user is required (the Git remote \"origin\" is not a GitHub repository of yours)");
+  if (!GITHUB_USER_RE.test(githubUser)) throw new Error(`GitHub user from the Git remote is not valid: ${githubUser}`);
+  const values = {
     REPO_NAME: opts.name,
     DESCRIPTION: opts.description,
-    AUTHOR: opts.author ?? DEFAULTS.AUTHOR,
-    GITHUB_USER: opts.githubUser ?? DEFAULTS.GITHUB_USER,
-    WEBSITE: opts.website ?? DEFAULTS.WEBSITE,
+    AUTHOR: author,
+    GITHUB_USER: githubUser,
     YEAR: opts.year ?? String(now.getFullYear()),
   };
+  if (opts.website) values.WEBSITE = opts.website;
+  return values;
+}
+
+// Without a website, "Made by [author]({{WEBSITE}})" becomes "Made by author".
+function dropMissingWebsite(text, values) {
+  return values.WEBSITE ? text : text.replace(/\[\{\{\s*AUTHOR\s*\}\}\]\(\{\{\s*WEBSITE\s*\}\}\)/g, "{{AUTHOR}}");
 }
 
 function* walk(dir) {
@@ -123,14 +159,14 @@ export function plan(root, values) {
     const path = join(templatesDir, src);
     if (!existsSync(path)) throw new Error(`Missing template: templates/${src}. Has init already run?`);
     templatePaths.push(path);
-    writes.set(join(root, dest), render(readFileSync(path, "utf8"), values));
+    writes.set(join(root, dest), render(dropMissingWebsite(readFileSync(path, "utf8"), values), values));
   }
   const removes = [...templatePaths, ...STARTER_FILES.map((p) => join(root, p)).filter((p) => existsSync(p))];
   const removing = new Set(removes);
   for (const file of walk(root)) {
     if (writes.has(file) || removing.has(file) || !isText(file)) continue;
     const before = readFileSync(file, "utf8");
-    const after = render(before, values, { json: /\.json$/i.test(file) });
+    const after = render(dropMissingWebsite(before, values), values, { json: /\.json$/i.test(file) });
     if (after !== before) writes.set(file, after);
   }
   const pkgPath = join(root, "package.json");
@@ -175,9 +211,10 @@ config from templates/, updates package.json, and removes the starter-only files
 Options:
   --name NAME            repository name, lowercase (required)
   --description TEXT     one line, 20 to 250 characters: what it does and for whom (required)
-  --author NAME          default: ${DEFAULTS.AUTHOR}
-  --github-user USER     default: ${DEFAULTS.GITHUB_USER}
-  --website URL          default: ${DEFAULTS.WEBSITE}
+  --author NAME          name for LICENSE and README (default: git config user.name)
+  --github-user USER     GitHub owner of the new repository (default: the owner in the
+                         "origin" Git remote, unless it is still the template)
+  --website URL          link for "Made by" in the README (default: no link)
   --year YYYY            default: this year
   --dir PATH             project folder to set up (default: this repository)
   --dry-run              show what would change, change nothing`;
@@ -198,10 +235,11 @@ export function main(argv = process.argv.slice(2), out = console, root = ROOT) {
   const show = (p) => relative(target, p).replace(/\\/g, "/");
   let result;
   try {
-    result = plan(target, valuesFrom(opts));
+    const values = valuesFrom(opts, new Date(), detectFromGit(target));
+    result = plan(target, values);
   } catch (err) {
     out.error(err.message);
-    return 1;
+    return /required|not valid/.test(err.message) ? 2 : 1;
   }
   for (const file of result.writes.keys()) out.log(`${opts.dryRun ? "would write " : "write  "} ${show(file)}`);
   for (const p of result.removes) out.log(`${opts.dryRun ? "would remove" : "remove "} ${show(p)}`);

@@ -1,6 +1,6 @@
 {
   "name": "repo-starter",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A clean GitHub template for new open-source projects, with a one-command setup and a README checker.",
   "type": "module",
   "private": true,

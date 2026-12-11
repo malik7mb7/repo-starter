@@ -3,14 +3,16 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { render, parseArgs, valuesFrom, main } from "./init.mjs";
+import { execFileSync } from "node:child_process";
+import { render, parseArgs, valuesFrom, detectFromGit, main } from "./init.mjs";
 
 const DESC = "Checks the links in a folder of Markdown files.";
+const WHO = ["--author", "malik7mb7", "--github-user", "malik7mb7"];
 
 function fixture({ extraTemplate = false } = {}) {
   const root = mkdtempSync(join(tmpdir(), "repo-starter-"));
   for (const d of ["templates", "scripts", ".github/ISSUE_TEMPLATE"]) mkdirSync(join(root, d), { recursive: true });
-  writeFileSync(join(root, "templates", "README.md"), "# {{REPO_NAME}}\n\n{{DESCRIPTION}}\n");
+  writeFileSync(join(root, "templates", "README.md"), "# {{REPO_NAME}}\n\n{{DESCRIPTION}}\n\nMade by [{{AUTHOR}}]({{WEBSITE}}).\n");
   writeFileSync(join(root, "templates", "LICENSE"), "Copyright (c) {{YEAR}} {{AUTHOR}}\n");
   writeFileSync(join(root, "templates", "CHANGELOG.md"), "# Changelog for {{REPO_NAME}}\n");
   writeFileSync(join(root, "templates", "issue-config.yml"), "url: https://github.com/{{GITHUB_USER}}/{{REPO_NAME}}/security/advisories/new\n");
@@ -76,15 +78,65 @@ test("parseArgs rejects empty values and odd characters that would break links a
   assert.equal(parseArgs([...base, "--website", "https://example.com/en/?a=1#top"]).website, "https://example.com/en/?a=1#top");
 });
 
-test("valuesFrom fills defaults", () => {
-  const v = valuesFrom({ name: "a", description: "b" }, new Date("2030-05-01"));
-  assert.deepEqual(v, { REPO_NAME: "a", DESCRIPTION: "b", AUTHOR: "malik7mb7", GITHUB_USER: "malik7mb7", WEBSITE: "https://malik7mb7.com/en/", YEAR: "2030" });
+test("valuesFrom uses the options, then Git, and never a built-in name", () => {
+  const v = valuesFrom({ name: "a", description: "b", author: "A", githubUser: "u" }, new Date("2030-05-01"));
+  assert.deepEqual(v, { REPO_NAME: "a", DESCRIPTION: "b", AUTHOR: "A", GITHUB_USER: "u", YEAR: "2030" });
+  const g = valuesFrom({ name: "a", description: "b", website: "https://example.com/" }, new Date("2030-05-01"), { author: "Git Name", githubUser: "gituser" });
+  assert.equal(g.AUTHOR, "Git Name");
+  assert.equal(g.GITHUB_USER, "gituser");
+  assert.equal(g.WEBSITE, "https://example.com/");
+  assert.throws(() => valuesFrom({ name: "a", description: "b", githubUser: "u" }), /--author is required/);
+  assert.throws(() => valuesFrom({ name: "a", description: "b", author: "A" }), /--github-user is required/);
+});
+
+test("detectFromGit reads user.name and the origin owner, but not the template's own remote", () => {
+  const dir = mkdtempSync(join(tmpdir(), "repo-starter-git-"));
+  const git = (...a) => execFileSync("git", a, { cwd: dir, stdio: "ignore" });
+  try {
+    git("init", "-q");
+    git("config", "user.name", "Sam Example");
+    git("remote", "add", "origin", "https://github.com/sam-example/my-tool.git");
+    assert.deepEqual(detectFromGit(dir), { author: "Sam Example", githubUser: "sam-example" });
+    git("remote", "set-url", "origin", "git@github.com:malik7mb7/repo-starter.git");
+    assert.equal(detectFromGit(dir).githubUser, undefined);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("without --author or a Git name, init stops with exit 2 and writes nothing", () => {
+  const root = fixture();
+  const saved = { g: process.env.GIT_CONFIG_GLOBAL, s: process.env.GIT_CONFIG_NOSYSTEM };
+  process.env.GIT_CONFIG_GLOBAL = join(root, "no-such-gitconfig");
+  process.env.GIT_CONFIG_NOSYSTEM = "1";
+  const { lines, out } = capture();
+  try {
+    assert.equal(main(["--name", "my-tool", "--description", DESC, "--github-user", "u"], out, root), 2);
+    assert.match(lines.join("\n"), /--author is required/);
+    assert.ok(existsSync(join(root, "templates", "README.md")));
+  } finally {
+    for (const [k, v] of [["GIT_CONFIG_GLOBAL", saved.g], ["GIT_CONFIG_NOSYSTEM", saved.s]]) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("without --website the README names the author without a link", () => {
+  const root = fixture();
+  try {
+    assert.equal(main(["--name", "my-tool", "--description", DESC, "--author", "Sam", "--github-user", "sam"], quiet, root), 0);
+    assert.match(readFileSync(join(root, "README.md"), "utf8"), /^Made by Sam\.$/m);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("dry run changes nothing", () => {
   const root = fixture();
   try {
-    assert.equal(main(["--name", "my-tool", "--description", DESC, "--dry-run"], quiet, root), 0);
+    assert.equal(main([...WHO, "--name", "my-tool", "--description", DESC, "--dry-run"], quiet, root), 0);
     assert.equal(readFileSync(join(root, "README.md"), "utf8"), "# repo-starter\n");
     assert.ok(existsSync(join(root, "templates", "README.md")));
   } finally {
@@ -96,9 +148,9 @@ test("init renders templates, fills text files of any type, updates package.json
   const root = fixture();
   const { lines, out } = capture();
   try {
-    assert.equal(main(["--name", "my-tool", "--description", DESC, "--year", "2027"], out, root), 0);
+    assert.equal(main([...WHO, "--name", "my-tool", "--description", DESC, "--year", "2027"], out, root), 0);
     const read = (p) => readFileSync(join(root, p), "utf8");
-    assert.equal(read("README.md"), `# my-tool\n\n${DESC}\n`);
+    assert.equal(read("README.md"), `# my-tool\n\n${DESC}\n\nMade by malik7mb7.\n`);
     assert.equal(read("LICENSE"), "Copyright (c) 2027 malik7mb7\n");
     assert.equal(read("CHANGELOG.md"), "# Changelog for my-tool\n");
     assert.equal(read(".github/ISSUE_TEMPLATE/config.yml"), "url: https://github.com/malik7mb7/my-tool/security/advisories/new\n");
@@ -124,7 +176,7 @@ test("init renders templates, fills text files of any type, updates package.json
 test("a description with quotes keeps package.json valid", () => {
   const root = fixture();
   try {
-    assert.equal(main(["--name", "q", "--description", 'The "fast" checker for Markdown links'], quiet, root), 0);
+    assert.equal(main([...WHO, "--name", "q", "--description", 'The "fast" checker for Markdown links'], quiet, root), 0);
     assert.equal(JSON.parse(readFileSync(join(root, "package.json"), "utf8")).keywords[0], 'The "fast" checker for Markdown links');
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -134,7 +186,7 @@ test("a description with quotes keeps package.json valid", () => {
 test("other files in templates/ are kept", () => {
   const root = fixture({ extraTemplate: true });
   try {
-    assert.equal(main(["--name", "a", "--description", DESC], quiet, root), 0);
+    assert.equal(main([...WHO, "--name", "a", "--description", DESC], quiet, root), 0);
     assert.ok(existsSync(join(root, "templates", "page.html")));
     assert.ok(!existsSync(join(root, "templates", "README.md")));
   } finally {
@@ -146,8 +198,8 @@ test("running init twice fails clearly", () => {
   const root = fixture();
   const { lines, out } = capture();
   try {
-    assert.equal(main(["--name", "a", "--description", DESC], quiet, root), 0);
-    assert.equal(main(["--name", "a", "--description", DESC], out, root), 1);
+    assert.equal(main([...WHO, "--name", "a", "--description", DESC], quiet, root), 0);
+    assert.equal(main([...WHO, "--name", "a", "--description", DESC], out, root), 1);
     assert.match(lines[0], /Has init already run/);
   } finally {
     rmSync(root, { recursive: true, force: true });

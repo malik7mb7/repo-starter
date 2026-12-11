@@ -22,11 +22,13 @@ Both tools need only Node.js 22 or newer. They have no dependencies, so there is
    cd my-tool
    ```
 
-2. Run the setup script with your project name and a one-sentence description:
+2. Run the setup script with your project name, a one-sentence description, your name and your GitHub user:
 
    ```bash
-   node scripts/init.mjs --name my-tool --description "Checks the links in a folder of Markdown files."
+   node scripts/init.mjs --name my-tool --description "Checks the links in a folder of Markdown files." --author "Your Name" --github-user your-user --website https://example.com/
    ```
+
+   `--author` and `--github-user` can be left out when Git already knows them (`git config user.name` and a GitHub `origin` remote of your own). `--website` is optional.
 
 3. Edit `README.md`. The new README has `TODO` lines on purpose, and the check fails until you replace all of them. Then run the checks:
 
@@ -51,9 +53,9 @@ You can also run it with `npm run init -- --name NAME --description "TEXT"`.
 |---|---|---|---|
 | `--name NAME` | Yes | | Repository name. Use lowercase letters, digits, dots, dashes or underscores, for example `my-tool`. |
 | `--description TEXT` | Yes | | One line of 20 to 250 characters: what the project does and for whom. |
-| `--author NAME` | No | `malik7mb7` | Name used in the LICENSE file and in `package.json`. One line of up to 100 characters, without square or angle brackets. |
-| `--github-user USER` | No | `malik7mb7` | GitHub user or organization that owns the repository. Letters, digits and single dashes, up to 39 characters. |
-| `--website URL` | No | `https://malik7mb7.com/en/` | Website linked at the end of the README. Must start with `http://` or `https://`, with no spaces, parentheses, angle brackets or quotes. |
+| `--author NAME` | Yes, unless Git has `user.name` | `git config user.name` | Name used in the LICENSE file and in `package.json`. One line of up to 100 characters, without square or angle brackets. |
+| `--github-user USER` | Yes, unless the `origin` remote is your GitHub repository | Owner in `git remote get-url origin` (not when it still points to this template) | GitHub user or organization that owns the repository. Letters, digits and single dashes, up to 39 characters. |
+| `--website URL` | No | None: the README ends with your name without a link | Website linked at the end of the README. Must start with `http://` or `https://`, with no spaces, parentheses, angle brackets or quotes. |
 | `--year YYYY` | No | The current year | Year used in the LICENSE file. Four digits. |
 | `--dir PATH` | No | The repository that contains the script | Folder to set up. |
 | `--dry-run` | No | | Show what would change. Change nothing. |
@@ -84,7 +86,7 @@ Run it with `--dry-run` first to see the list of changes. The script runs only o
 |---|---|
 | `0` | Success. |
 | `1` | A template file is missing (init already ran), `package.json` is not valid JSON, or a write or delete failed. After a failed write or delete, the message says that some files may already be changed. |
-| `2` | An option is wrong or missing. |
+| `2` | An option is wrong or missing, or the author or GitHub user is not given and cannot be read from Git. |
 
 #### Placeholders
 
@@ -94,9 +96,9 @@ Write a placeholder as its name inside double curly braces. The script replaces 
 |---|---|---|
 | `{{REPO_NAME}}` | Value of `--name` | None (required) |
 | `{{DESCRIPTION}}` | Value of `--description` | None (required) |
-| `{{AUTHOR}}` | Value of `--author` | `malik7mb7` |
-| `{{GITHUB_USER}}` | Value of `--github-user` | `malik7mb7` |
-| `{{WEBSITE}}` | Value of `--website` | `https://malik7mb7.com/en/` |
+| `{{AUTHOR}}` | Value of `--author` | `git config user.name` |
+| `{{GITHUB_USER}}` | Value of `--github-user` | Owner of the `origin` remote |
+| `{{WEBSITE}}` | Value of `--website` | None. `[{{AUTHOR}}]({{WEBSITE}})` becomes the plain author name |
 | `{{YEAR}}` | Value of `--year` | The current year |
 
 Other names are left unchanged. For example, GitHub Actions expressions in `.github/workflows/ci.yml` stay as they are.
@@ -182,7 +184,7 @@ The last line names the failed blocking checks after "must fix".
 
 With `--json`, the output has the fields `file`, `min`, `passed`, `score`, `blockers` and `results`. `blockers` lists the ids of the failed blocking checks. Each result has `id`, `weight`, `blocking`, `ok`, `message` and `fix`. The `fix` field is `null` when the check passes.
 
-The CI workflow runs `npm test` and `npm run readme:check` on Ubuntu and Windows, with Node.js 22 and 24.
+The CI workflow runs `npm test` and `npm run readme:check` on Ubuntu, Windows and macOS, with Node.js 22 and 24. If your project cannot run on one of them, remove it from the matrix and say so in your README.
 
 ## What is included
 
@@ -194,7 +196,7 @@ The CI workflow runs `npm test` and `npm run readme:check` on Ubuntu and Windows
 │   │   ├── config.yml            Turns off blank issues and links to security reporting (replaced by init)
 │   │   └── feature_request.yml   Issue form for feature requests
 │   ├── workflows/
-│   │   └── ci.yml                Runs the tests and readme-check on Ubuntu and Windows
+│   │   └── ci.yml                Runs the tests and readme-check on Ubuntu, Windows and macOS
 │   ├── FUNDING.yml               GitHub Sponsors setting (commented out)
 │   └── PULL_REQUEST_TEMPLATE.md  Checklist for pull requests
 ├── docs/
