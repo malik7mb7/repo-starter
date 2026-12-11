@@ -51,15 +51,15 @@ You can also run it with `npm run init -- --name NAME --description "TEXT"`.
 |---|---|---|---|
 | `--name NAME` | Yes | | Repository name. Use lowercase letters, digits, dots, dashes or underscores, for example `my-tool`. |
 | `--description TEXT` | Yes | | One line of 20 to 250 characters: what the project does and for whom. |
-| `--author NAME` | No | `malik7mb7` | Name used in the LICENSE file and in `package.json`. |
-| `--github-user USER` | No | `malik7mb7` | GitHub user or organization that owns the repository. |
-| `--website URL` | No | `https://malik7mb7.com/en/` | Website linked at the end of the README. Must start with `http://` or `https://`. |
+| `--author NAME` | No | `malik7mb7` | Name used in the LICENSE file and in `package.json`. One line of up to 100 characters, without square or angle brackets. |
+| `--github-user USER` | No | `malik7mb7` | GitHub user or organization that owns the repository. Letters, digits and single dashes, up to 39 characters. |
+| `--website URL` | No | `https://malik7mb7.com/en/` | Website linked at the end of the README. Must start with `http://` or `https://`, with no spaces, parentheses, angle brackets or quotes. |
 | `--year YYYY` | No | The current year | Year used in the LICENSE file. Four digits. |
 | `--dir PATH` | No | The repository that contains the script | Folder to set up. |
 | `--dry-run` | No | | Show what would change. Change nothing. |
 | `--help`, `-h` | No | | Show the help text. |
 
-Write an option with a value as `--name my-tool` or `--name=my-tool`. Flags such as `--dry-run` and `--help` do not accept `=value`. A value can start with `--`, unless the value is itself an option name.
+Write an option with a value as `--name my-tool` or `--name=my-tool`. An empty value is not accepted. Flags such as `--dry-run` and `--help` do not accept `=value`. A value can start with `--`, unless the value is itself an option name.
 
 The script does the following:
 
@@ -145,7 +145,9 @@ What the checks read:
 - The placeholders and todo checks skip code blocks, HTML comments and inline code.
 - The other checks skip code blocks and HTML comments. This covers headings, the description, links and the word count.
 - A code block can start with a fence of any length, made of backticks or tildes. The fence can be indented. A block without a closing fence runs to the end of the file.
+- Inline code is shown as plain text, so a link, image or HTML comment marker inside inline code is not read as one.
 - A link path is relative to the README's folder. A path that starts with `/` is relative to the repository root: the nearest folder above the README that contains `.git` or `package.json`.
+- A link that leads outside the repository root counts as broken, even if the file exists on your computer, because it is not published with the repository.
 - Link paths with parentheses, links with a title, and reference links such as `[guide]: docs/guide.md` are all checked.
 
 Here is the output for a short README that needs work:

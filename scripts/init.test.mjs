@@ -55,6 +55,27 @@ test("parseArgs validates input", () => {
   assert.equal(o.dryRun, true);
 });
 
+test("parseArgs rejects empty values and odd characters that would break links and files", () => {
+  const base = ["--name", "ok", "--description", DESC];
+  for (const opt of ["--author", "--github-user", "--website", "--year", "--dir"]) {
+    assert.throws(() => parseArgs([...base, opt, ""]), /must not be empty/, opt);
+    assert.throws(() => parseArgs([...base, `${opt}=  `]), /must not be empty/, opt);
+  }
+  for (const user of ["a/../b", "a b", "-ab", "ab-", "a--b", "a".repeat(40), "user?x=1"]) {
+    assert.throws(() => parseArgs([...base, "--github-user", user]), /--github-user must be/, user);
+  }
+  assert.equal(parseArgs([...base, "--github-user", "My-Org2"]).githubUser, "My-Org2");
+  assert.equal(parseArgs([...base, "--github-user", "a".repeat(39)]).githubUser, "a".repeat(39));
+  for (const author of ["Jane\nDoe", "Jane [x]", "<b>Jane</b>", "x".repeat(101)]) {
+    assert.throws(() => parseArgs([...base, "--author", author]), /--author must be/, JSON.stringify(author));
+  }
+  assert.equal(parseArgs([...base, "--author", "  Jane Doe-Smith  "]).author, "Jane Doe-Smith");
+  for (const site of ["https://x.com/a)b", "https://x.com/<script>", 'https://x.com/"a']) {
+    assert.throws(() => parseArgs([...base, "--website", site]), /--website must/, site);
+  }
+  assert.equal(parseArgs([...base, "--website", "https://example.com/en/?a=1#top"]).website, "https://example.com/en/?a=1#top");
+});
+
 test("valuesFrom fills defaults", () => {
   const v = valuesFrom({ name: "a", description: "b" }, new Date("2030-05-01"));
   assert.deepEqual(v, { REPO_NAME: "a", DESCRIPTION: "b", AUTHOR: "malik7mb7", GITHUB_USER: "malik7mb7", WEBSITE: "https://malik7mb7.com/en/", YEAR: "2030" });

@@ -20,7 +20,8 @@ const STARTER_FILES = ["scripts/init.mjs", "scripts/init.test.mjs"];
 const SKIP_DIRS = new Set([".git", "node_modules"]);
 const MAX_TEXT_BYTES = 2 * 1024 * 1024;
 const NAME_RE = /^[a-z0-9][a-z0-9._-]{0,99}$/;
-const KEY_RE = /\{\{\s*([A-Z0-9_]+)\s*\}\}/g;
+const GITHUB_USER_RE = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
+const KEY_RE =/\{\{\s*([A-Z0-9_]+)\s*\}\}/g;
 
 export const DEFAULTS = {
   AUTHOR: "malik7mb7",
@@ -54,6 +55,7 @@ export function parseArgs(argv) {
         value = argv[++i];
         if (value === undefined || VALUE_OPTIONS[value] || FLAG_OPTIONS[value]) throw new Error(`Missing value for ${a}`);
       }
+      if (!value.trim()) throw new Error(`${a} must not be empty`);
       opts[VALUE_OPTIONS[a]] = value;
     } else throw new Error(`Unknown option: ${a}`);
   }
@@ -65,7 +67,18 @@ export function parseArgs(argv) {
   if (/[\r\n]/.test(d) || d.length < 20 || d.length > 250) throw new Error("--description must be one line of 20 to 250 characters");
   opts.description = d;
   if (opts.year !== undefined && !/^\d{4}$/.test(opts.year)) throw new Error("--year must be four digits");
-  if (opts.website !== undefined && !/^https?:\/\/\S+$/.test(opts.website)) throw new Error("--website must start with https:// or http://");
+  if (opts.website !== undefined && !/^https?:\/\/[^\s()<>"]+$/.test(opts.website)) {
+    throw new Error("--website must start with https:// or http:// and contain no spaces, parentheses, angle brackets or quotes");
+  }
+  if (opts.githubUser !== undefined && !GITHUB_USER_RE.test(opts.githubUser)) {
+    throw new Error("--github-user must be a GitHub user or organization name: letters, digits and single dashes, up to 39 characters");
+  }
+  if (opts.author !== undefined) {
+    opts.author = opts.author.trim();
+    if (opts.author.length > 100 || /[\u0000-\u001f\u007f[\]<>]/.test(opts.author)) {
+      throw new Error("--author must be one line of up to 100 characters, without square or angle brackets");
+    }
+  }
   return opts;
 }
 
